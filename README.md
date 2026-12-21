@@ -67,4 +67,4 @@ Specification: <https://spec.openapis.org/arazzo/latest.html>
 
 ## License
 
-MIT
+Business Source License 1.1. Production use is free except offering it as a competing hosted API workflow orchestration or API-agent execution service (such as Postman Flows or Jentic); see the Additional Use Grant in [LICENSE](./LICENSE). Converts to Apache 2.0 on December 9, 2030.
