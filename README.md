@@ -65,6 +65,29 @@ handler remains the effect and policy boundary.
 
 Specification: <https://spec.openapis.org/arazzo/latest.html>
 
+## Health checks
+
+`@absolutejs/arazzo/health` gives checks for `@absolutejs/health` (an
+optional peer):
+
+```ts
+import { createHealthChecker } from "@absolutejs/health";
+import { createArazzoHealthChecks } from "@absolutejs/arazzo/health";
+
+const checker = createHealthChecker({ checks: createArazzoHealthChecks() });
+```
+
+| Check                  | Fails when                                                                                                   |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `arazzo_operations`    | `executeOperation` keeps failing or timing out. A refused key fails at once.                                 |
+| `arazzo_criteria`      | Steps keep missing their success criteria (three in a row, or most attempts), or `evaluateCriterion` throws. |
+| `arazzo_authorization` | `authorize` keeps throwing or giving no decision. A deny or approval-required answer doesn't count.          |
+
+`executeArazzoWorkflow` records each call by workflow and step id; nothing to
+wire. Messages never carry inputs, parameters or responses. Options:
+`windowMs` (15 min), `failAfter` (3), `graceMs` (2 min), `exclude`,
+`describe`, `group`.
+
 ## License
 
 Business Source License 1.1. Production use is free except offering it as a competing hosted API workflow orchestration or API-agent execution service (such as Postman Flows or Jentic); see the Additional Use Grant in [LICENSE](./LICENSE). Converts to Apache 2.0 on December 9, 2030.

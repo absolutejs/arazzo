@@ -1,4 +1,9 @@
 import { evaluateArazzoExpression, resolveArazzoValue } from "./expressions";
+import {
+  recordArazzoCall,
+  recordArazzoProblem,
+  recordArazzoSuccess,
+} from "./healthLog";
 import { compileArazzoWorkflow } from "./plan";
 import type {
   ArazzoCriterion,
@@ -62,8 +67,10 @@ const criteriaPass = async (
   criteria: ArazzoCriterion[] | undefined,
   context: ArazzoExpressionContext,
   adapter: ArazzoExecutionAdapter,
+  step: string,
 ) => {
   if (!criteria || criteria.length === 0) return true;
+  const evaluateCriterion = adapter.evaluateCriterion;
   for (const criterion of criteria) {
     const type =
       typeof criterion.type === "object" ? criterion.type.type : criterion.type;
@@ -75,8 +82,10 @@ const criteriaPass = async (
       passed = new RegExp(criterion.condition, "u").test(
         String(evaluateArazzoExpression(criterion.context, context) ?? ""),
       );
-    } else if (adapter.evaluateCriterion)
-      passed = await adapter.evaluateCriterion(criterion, context);
+    } else if (evaluateCriterion)
+      passed = await recordArazzoCall("criteria", `${step}.evaluate`, () =>
+        evaluateCriterion(criterion, context),
+      );
     else {
       throw new ArazzoExecutionError(
         `${type} criteria require an evaluateCriterion adapter; execution did not guess`,
@@ -164,9 +173,18 @@ export const executeArazzoWorkflow = async (
         { kind: "unsupported", stepId: planned.step.stepId },
       );
     }
-    const authorization = await options.adapter.authorize?.(
-      structuredClone(input),
-    );
+    /* Recorded for `@absolutejs/arazzo/health`, keyed by workflow and step.
+     * A deny or approval-required answer is authorization working. */
+    const step = `${workflowId}.${planned.step.stepId}`;
+    const authorize = options.adapter.authorize;
+    const authorization = authorize
+      ? await recordArazzoCall(
+          "authorization",
+          step,
+          () => authorize(structuredClone(input)),
+          (answer) => answer !== undefined,
+        )
+      : undefined;
     if (options.adapter.authorize && authorization?.kind !== "allow") {
       if (authorization === undefined) {
         throw new ArazzoExecutionError(
@@ -189,17 +207,20 @@ export const executeArazzoWorkflow = async (
           stepId: planned.step.stepId,
         },
       );
-    const response = await options.adapter.executeOperation(
-      structuredClone(input),
+    const response = await recordArazzoCall("operations", step, () =>
+      options.adapter.executeOperation(structuredClone(input)),
     );
     context.response = response;
-    if (
-      !(await criteriaPass(
-        planned.step.successCriteria,
-        context,
-        options.adapter,
-      ))
-    ) {
+    // The API answered, but not as the workflow expects.
+    const passed = await criteriaPass(
+      planned.step.successCriteria,
+      context,
+      options.adapter,
+      step,
+    );
+    if (passed) recordArazzoSuccess("criteria", step);
+    else recordArazzoProblem("criteria", step, "rejected");
+    if (!passed) {
       throw new ArazzoExecutionError(
         `Success criteria failed for ${planned.step.stepId}`,
         {
