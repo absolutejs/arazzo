@@ -5,6 +5,20 @@
 		{
 			"changes": [
 				{
+					"kind": "added",
+					"summary": "Health checks for @absolutejs/health at @absolutejs/arazzo/health: operations, success criteria and authorization, keyed by workflow and step id. executeArazzoWorkflow records each adapter call; a deny or approval-required answer never counts, and an unmet criterion counts only in a run",
+					"symbols": [
+						"createArazzoHealthChecks",
+						"clearArazzoHealthLog"
+					]
+				}
+			],
+			"date": "2026-12-21",
+			"version": "0.1.7"
+		},
+		{
+			"changes": [
+				{
 					"kind": "fixed",
 					"summary": "The README's License section said MIT; the package is licensed under the Business Source License 1.1 (as package.json and LICENSE always said), and the section now names the Additional Use Grant and the Change Date"
 				}
